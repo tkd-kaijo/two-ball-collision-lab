@@ -141,30 +141,49 @@ export default function Home() {
   const [restitution, setRestitution] = useState<number>(1);
   const [running, setRunning] = useState(true);
   const [time, setTime] = useState(-HALF_CYCLE);
-  const previous = useRef<number | null>(null);
+  const timeRef = useRef(time);
   const [m1, m2] = RATIOS[ratio];
   const values = useMemo(() => collision(m1, m2, restitution), [m1, m2, restitution]);
 
   useEffect(() => {
-    if (!running) {
-      previous.current = null;
-      return;
-    }
-    let request = 0;
-    const step = (stamp: number) => {
-      if (previous.current === null) previous.current = stamp;
-      const delta = Math.min(40, stamp - previous.current) / 1000;
-      previous.current = stamp;
-      setTime((current) => (current + delta > HALF_CYCLE ? -HALF_CYCLE : current + delta));
-      request = requestAnimationFrame(step);
-    };
-    request = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(request);
+    timeRef.current = time;
+  }, [time]);
+
+  useEffect(() => {
+    if (!running) return;
+
+    let previousStamp = Date.now();
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const delta = Math.min(100, now - previousStamp) / 1000;
+      previousStamp = now;
+      const next = Math.min(HALF_CYCLE, timeRef.current + delta * 0.75);
+      timeRef.current = next;
+      setTime(next);
+
+      if (next >= HALF_CYCLE) {
+        setRunning(false);
+      }
+    }, 30);
+
+    return () => window.clearInterval(timer);
   }, [running]);
 
   const reset = () => {
     setTime(-HALF_CYCLE);
-    previous.current = null;
+    timeRef.current = -HALF_CYCLE;
+    setRunning(true);
+  };
+
+  const togglePlayback = () => {
+    if (running) {
+      setRunning(false);
+      return;
+    }
+    if (timeRef.current >= HALF_CYCLE - 0.01) {
+      setTime(-HALF_CYCLE);
+      timeRef.current = -HALF_CYCLE;
+    }
     setRunning(true);
   };
 
@@ -204,8 +223,8 @@ export default function Home() {
           </div>
         </fieldset>
         <div className="playback">
-          <button className="play" onClick={() => setRunning((value) => !value)}>
-            <span>{running ? "Ⅱ" : "▶"}</span>{running ? "一時停止" : "再生"}
+          <button className="play" onClick={togglePlayback}>
+            <span>{running ? "Ⅱ" : "▶"}</span>{running ? "一時停止" : time >= HALF_CYCLE - 0.01 ? "もう一度" : "再生"}
           </button>
           <button className="restart" onClick={reset}>↺ はじめから</button>
         </div>
@@ -220,7 +239,12 @@ export default function Home() {
           max={HALF_CYCLE}
           step="0.01"
           value={time}
-          onChange={(event) => { setTime(Number(event.target.value)); setRunning(false); }}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            setTime(next);
+            timeRef.current = next;
+            setRunning(false);
+          }}
         />
         <span>衝突後</span>
       </div>
