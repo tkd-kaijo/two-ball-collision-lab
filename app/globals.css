@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-geist-sans: "Hiragino Sans";
+  --font-geist-mono: ui-monospace;
   --paper: #f3efe6;
   --ink: #162b38;
   --muted: #64737a;
