@@ -11,7 +11,6 @@ const RATIOS: Record<RatioKey, [number, number]> = {
   "1:2": [1, 2],
 };
 const RESTITUTIONS = [1, 0.8, 0.3, 0] as const;
-const INITIAL_SPEEDS = [1, 2, 3] as const;
 const U2 = 0;
 const HALF_CYCLE = 2.5;
 
@@ -46,14 +45,16 @@ function Ball({
   mass,
   position,
   velocity,
+  referenceSpeed,
 }: {
   object: 1 | 2;
   mass: number;
   position: number;
   velocity: number;
+  referenceSpeed: number;
 }) {
   const direction = velocity >= 0 ? "right" : "left";
-  const arrowWidth = Math.min(112, Math.max(0, Math.abs(velocity) * 38));
+  const arrowWidth = Math.min(112, Math.max(0, (Math.abs(velocity) / referenceSpeed) * 76));
   return (
     <div
       className={`ball-wrap ball-${object}`}
@@ -87,7 +88,7 @@ function SimulationPanel({
   values: ReturnType<typeof collision>;
 }) {
   const after = time >= 0;
-  const scale = 5;
+  const scale = 15 / u1;
   const collisionPoint = frame === "lab" ? 46 : 50;
   const before1 = velocityAt(frame, 1, false, u1, values);
   const before2 = velocityAt(frame, 2, false, u1, values);
@@ -127,8 +128,8 @@ function SimulationPanel({
           <i />
           <span>{frame === "lab" ? `重心  ${values.vCom.toFixed(2)} m/s →` : "重心は静止"}</span>
         </div>
-        <Ball object={1} mass={m1} position={p1} velocity={current1} />
-        <Ball object={2} mass={m2} position={p2} velocity={current2} />
+        <Ball object={1} mass={m1} position={p1} velocity={current1} referenceSpeed={u1} />
+        <Ball object={2} mass={m2} position={p2} velocity={current2} referenceSpeed={u1} />
       </div>
       <div className="panel-values">
         <span><i className="dot dot-red" />球1: {signed(current1)} m/s</span>
@@ -231,12 +232,23 @@ export default function Home() {
         </fieldset>
         <fieldset>
           <legend>球1の初速度 <span>u₁</span></legend>
-          <div className="segmented initial-speed">
-            {INITIAL_SPEEDS.map((item) => (
-              <button key={item} className={initialSpeed === item ? "selected" : ""} onClick={() => { setInitialSpeed(item); reset(); }} aria-pressed={initialSpeed === item}>
-                {item} m/s
-              </button>
-            ))}
+          <div className="speed-slider">
+            <input
+              aria-label="球1の初速度"
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value={initialSpeed}
+              onChange={(event) => {
+                setInitialSpeed(Number(event.target.value));
+                reset();
+              }}
+            />
+            <output>{initialSpeed} m/s</output>
+          </div>
+          <div className="speed-ticks" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, index) => <span key={index}>{index + 1}</span>)}
           </div>
         </fieldset>
         <div className="playback">

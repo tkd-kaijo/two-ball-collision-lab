@@ -49,11 +49,16 @@ legend { display: flex; justify-content: space-between; width: 100%; padding: 0 
 legend span { color: #a9b9c0; font-family: var(--font-geist-mono), monospace; font-weight: 500; }
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #546773; }
 .segmented.restitution { grid-template-columns: repeat(4, 1fr); }
-.segmented.initial-speed button { padding-inline: 8px; font-size: .82rem; }
 .segmented button { min-height: 43px; border: 0; border-right: 1px solid #546773; background: transparent; color: #dbe3e6; cursor: pointer; font-weight: 750; transition: background .16s, color .16s; }
 .segmented button:last-child { border-right: 0; }
 .segmented button:hover { background: rgba(255,255,255,.08); }
 .segmented button.selected { color: var(--ink); background: var(--yellow); }
+.speed-slider { display: grid; grid-template-columns: minmax(140px, 1fr) 64px; align-items: center; gap: 10px; min-height: 43px; }
+.speed-slider input { accent-color: var(--yellow); }
+.speed-slider output { color: var(--yellow); font: 750 .82rem/1 var(--font-geist-mono), monospace; text-align: right; }
+.speed-ticks { display: grid; grid-template-columns: repeat(10, 1fr); padding-right: 74px; color: #9cabb2; font: 500 .52rem/1 var(--font-geist-mono), monospace; text-align: center; }
+.speed-ticks span:first-child { text-align: left; }
+.speed-ticks span:last-child { text-align: right; }
 .playback { display: flex; gap: 8px; }
 .playback button { min-height: 43px; border: 1px solid #647680; background: transparent; color: white; padding: 0 16px; cursor: pointer; font-weight: 700; }
 .playback button:hover { background: rgba(255,255,255,.08); }
