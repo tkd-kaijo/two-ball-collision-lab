@@ -43,12 +43,13 @@ h1 { margin: 0; font-size: clamp(2.35rem, 5vw, 4.6rem); line-height: .94; letter
 .dot-red { background: var(--red); }
 .dot-blue { background: var(--blue); }
 
-.control-deck { display: grid; grid-template-columns: 1fr 1fr auto; gap: 18px; align-items: end; padding: 18px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgba(22,43,56,.16); }
+.control-deck { display: grid; grid-template-columns: 1fr 1fr .9fr auto; gap: 18px; align-items: end; padding: 18px; background: var(--ink); color: white; box-shadow: 0 8px 24px rgba(22,43,56,.16); }
 fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 legend { display: flex; justify-content: space-between; width: 100%; padding: 0 2px 9px; font-size: .82rem; font-weight: 700; }
 legend span { color: #a9b9c0; font-family: var(--font-geist-mono), monospace; font-weight: 500; }
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #546773; }
 .segmented.restitution { grid-template-columns: repeat(4, 1fr); }
+.segmented.initial-speed button { padding-inline: 8px; font-size: .82rem; }
 .segmented button { min-height: 43px; border: 0; border-right: 1px solid #546773; background: transparent; color: #dbe3e6; cursor: pointer; font-weight: 750; transition: background .16s, color .16s; }
 .segmented button:last-child { border-right: 0; }
 .segmented button:hover { background: rgba(255,255,255,.08); }
@@ -123,7 +124,7 @@ footer p { margin: 0; }
 
 button:focus-visible, input:focus-visible { outline: 3px solid #45a8bd; outline-offset: 3px; }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .control-deck { grid-template-columns: 1fr 1fr; }
   .playback { grid-column: 1 / -1; }
   .playback button { flex: 1; }

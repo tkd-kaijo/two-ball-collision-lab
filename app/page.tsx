@@ -11,7 +11,7 @@ const RATIOS: Record<RatioKey, [number, number]> = {
   "1:2": [1, 2],
 };
 const RESTITUTIONS = [1, 0.8, 0.3, 0] as const;
-const U1 = 2;
+const INITIAL_SPEEDS = [1, 2, 3] as const;
 const U2 = 0;
 const HALF_CYCLE = 2.5;
 
@@ -20,12 +20,12 @@ function signed(value: number) {
   return `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(2)}`;
 }
 
-function collision(m1: number, m2: number, e: number) {
+function collision(m1: number, m2: number, e: number, u1: number) {
   const total = m1 + m2;
-  const v1 = (m1 * U1 + m2 * U2 - m2 * e * (U1 - U2)) / total;
-  const v2 = (m1 * U1 + m2 * U2 + m1 * e * (U1 - U2)) / total;
-  const vCom = (m1 * U1 + m2 * U2) / total;
-  const kBefore = 0.5 * m1 * U1 ** 2 + 0.5 * m2 * U2 ** 2;
+  const v1 = (m1 * u1 + m2 * U2 - m2 * e * (u1 - U2)) / total;
+  const v2 = (m1 * u1 + m2 * U2 + m1 * e * (u1 - U2)) / total;
+  const vCom = (m1 * u1 + m2 * U2) / total;
+  const kBefore = 0.5 * m1 * u1 ** 2 + 0.5 * m2 * U2 ** 2;
   const kAfter = 0.5 * m1 * v1 ** 2 + 0.5 * m2 * v2 ** 2;
   return { v1, v2, vCom, kBefore, kAfter };
 }
@@ -34,9 +34,10 @@ function velocityAt(
   frame: Frame,
   object: 1 | 2,
   after: boolean,
+  u1: number,
   values: ReturnType<typeof collision>,
 ) {
-  const base = after ? (object === 1 ? values.v1 : values.v2) : object === 1 ? U1 : U2;
+  const base = after ? (object === 1 ? values.v1 : values.v2) : object === 1 ? u1 : U2;
   return frame === "com" ? base - values.vCom : base;
 }
 
@@ -75,21 +76,23 @@ function SimulationPanel({
   time,
   m1,
   m2,
+  u1,
   values,
 }: {
   frame: Frame;
   time: number;
   m1: number;
   m2: number;
+  u1: number;
   values: ReturnType<typeof collision>;
 }) {
   const after = time >= 0;
-  const scale = 6.5;
+  const scale = 5;
   const collisionPoint = frame === "lab" ? 46 : 50;
-  const before1 = velocityAt(frame, 1, false, values);
-  const before2 = velocityAt(frame, 2, false, values);
-  const after1 = velocityAt(frame, 1, true, values);
-  const after2 = velocityAt(frame, 2, true, values);
+  const before1 = velocityAt(frame, 1, false, u1, values);
+  const before2 = velocityAt(frame, 2, false, u1, values);
+  const after1 = velocityAt(frame, 1, true, u1, values);
+  const after2 = velocityAt(frame, 2, true, u1, values);
   const p1 = collisionPoint + (after ? after1 : before1) * time * scale;
   const p2 = collisionPoint + (after ? after2 : before2) * time * scale;
   const centerPosition = frame === "lab" ? collisionPoint + values.vCom * time * scale : 50;
@@ -139,11 +142,15 @@ function SimulationPanel({
 export default function Home() {
   const [ratio, setRatio] = useState<RatioKey>("1:1");
   const [restitution, setRestitution] = useState<number>(1);
+  const [initialSpeed, setInitialSpeed] = useState<number>(2);
   const [running, setRunning] = useState(true);
   const [time, setTime] = useState(-HALF_CYCLE);
   const timeRef = useRef(time);
   const [m1, m2] = RATIOS[ratio];
-  const values = useMemo(() => collision(m1, m2, restitution), [m1, m2, restitution]);
+  const values = useMemo(
+    () => collision(m1, m2, restitution, initialSpeed),
+    [m1, m2, restitution, initialSpeed],
+  );
 
   useEffect(() => {
     timeRef.current = time;
@@ -222,6 +229,16 @@ export default function Home() {
             ))}
           </div>
         </fieldset>
+        <fieldset>
+          <legend>球1の初速度 <span>u₁</span></legend>
+          <div className="segmented initial-speed">
+            {INITIAL_SPEEDS.map((item) => (
+              <button key={item} className={initialSpeed === item ? "selected" : ""} onClick={() => { setInitialSpeed(item); reset(); }} aria-pressed={initialSpeed === item}>
+                {item} m/s
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <div className="playback">
           <button className="play" onClick={togglePlayback}>
             <span>{running ? "Ⅱ" : "▶"}</span>{running ? "一時停止" : time >= HALF_CYCLE - 0.01 ? "もう一度" : "再生"}
@@ -250,8 +267,8 @@ export default function Home() {
       </div>
 
       <div className="simulations">
-        <SimulationPanel frame="lab" time={time} m1={m1} m2={m2} values={values} />
-        <SimulationPanel frame="com" time={time} m1={m1} m2={m2} values={values} />
+        <SimulationPanel frame="lab" time={time} m1={m1} m2={m2} u1={initialSpeed} values={values} />
+        <SimulationPanel frame="com" time={time} m1={m1} m2={m2} u1={initialSpeed} values={values} />
       </div>
 
       <section className="data-strip" aria-label="衝突の数値">
@@ -261,12 +278,12 @@ export default function Home() {
         </div>
         <div className="velocity-table">
           <div className="table-head"><span>静止系</span><span>衝突前</span><span>衝突後</span></div>
-          <div><span><i className="dot dot-red" />球1</span><b>{signed(U1)}</b><b>{signed(values.v1)}</b></div>
+          <div><span><i className="dot dot-red" />球1</span><b>{signed(initialSpeed)}</b><b>{signed(values.v1)}</b></div>
           <div><span><i className="dot dot-blue" />球2</span><b>{signed(U2)}</b><b>{signed(values.v2)}</b></div>
         </div>
         <div className="energy">
           <span>運動量</span>
-          <strong>{(m1 * U1).toFixed(2)} kg·m/s</strong>
+          <strong>{(m1 * initialSpeed).toFixed(2)} kg·m/s</strong>
           <small>衝突前後で保存</small>
         </div>
         <div className="energy">
@@ -277,7 +294,7 @@ export default function Home() {
       </section>
 
       <footer>
-        <p>初速度は球1が +2.00 m/s、球2が 0.00 m/s。右向きを正としています。</p>
+        <p>球1の初速度は +{initialSpeed.toFixed(2)} m/s、球2は 0.00 m/s。右向きを正としています。</p>
         <p className="formula">m₁u₁ + m₂u₂ = m₁v₁ + m₂v₂　　v₂ − v₁ = e(u₁ − u₂)</p>
       </footer>
     </main>
