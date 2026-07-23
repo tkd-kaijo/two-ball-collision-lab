@@ -163,13 +163,12 @@ export default function Home() {
       const now = Date.now();
       const delta = Math.min(100, now - previousStamp) / 1000;
       previousStamp = now;
-      const next = Math.min(HALF_CYCLE, timeRef.current + delta * 0.375 * initialSpeed);
+      const advanced = timeRef.current + delta * 0.375 * initialSpeed;
+      const next = advanced > HALF_CYCLE
+        ? -HALF_CYCLE + (advanced - HALF_CYCLE)
+        : advanced;
       timeRef.current = next;
       setTime(next);
-
-      if (next >= HALF_CYCLE) {
-        setRunning(false);
-      }
     }, 30);
 
     return () => window.clearInterval(timer);
