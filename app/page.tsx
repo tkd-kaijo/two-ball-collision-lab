@@ -45,16 +45,14 @@ function Ball({
   mass,
   position,
   velocity,
-  referenceSpeed,
 }: {
   object: 1 | 2;
   mass: number;
   position: number;
   velocity: number;
-  referenceSpeed: number;
 }) {
   const direction = velocity >= 0 ? "right" : "left";
-  const arrowWidth = Math.min(112, Math.max(0, (Math.abs(velocity) / referenceSpeed) * 76));
+  const arrowWidth = Math.abs(velocity) < 0.01 ? 0 : Math.min(116, 14 + Math.abs(velocity) * 10);
   return (
     <div
       className={`ball-wrap ball-${object}`}
@@ -128,8 +126,8 @@ function SimulationPanel({
           <i />
           <span>{frame === "lab" ? `重心  ${values.vCom.toFixed(2)} m/s →` : "重心は静止"}</span>
         </div>
-        <Ball object={1} mass={m1} position={p1} velocity={current1} referenceSpeed={u1} />
-        <Ball object={2} mass={m2} position={p2} velocity={current2} referenceSpeed={u1} />
+        <Ball object={1} mass={m1} position={p1} velocity={current1} />
+        <Ball object={2} mass={m2} position={p2} velocity={current2} />
       </div>
       <div className="panel-values">
         <span><i className="dot dot-red" />球1: {signed(current1)} m/s</span>
@@ -165,7 +163,7 @@ export default function Home() {
       const now = Date.now();
       const delta = Math.min(100, now - previousStamp) / 1000;
       previousStamp = now;
-      const next = Math.min(HALF_CYCLE, timeRef.current + delta * 0.75);
+      const next = Math.min(HALF_CYCLE, timeRef.current + delta * 0.375 * initialSpeed);
       timeRef.current = next;
       setTime(next);
 
@@ -175,7 +173,7 @@ export default function Home() {
     }, 30);
 
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, initialSpeed]);
 
   const reset = () => {
     setTime(-HALF_CYCLE);
