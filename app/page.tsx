@@ -1,0 +1,261 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+type RatioKey = "2:1" | "1:1" | "1:2";
+type Frame = "lab" | "com";
+
+const RATIOS: Record<RatioKey, [number, number]> = {
+  "2:1": [2, 1],
+  "1:1": [1, 1],
+  "1:2": [1, 2],
+};
+const RESTITUTIONS = [1, 0.8, 0.3, 0] as const;
+const U1 = 2;
+const U2 = 0;
+const HALF_CYCLE = 2.5;
+
+function signed(value: number) {
+  if (Math.abs(value) < 0.005) return "0.00";
+  return `${value > 0 ? "+" : "−"}${Math.abs(value).toFixed(2)}`;
+}
+
+function collision(m1: number, m2: number, e: number) {
+  const total = m1 + m2;
+  const v1 = (m1 * U1 + m2 * U2 - m2 * e * (U1 - U2)) / total;
+  const v2 = (m1 * U1 + m2 * U2 + m1 * e * (U1 - U2)) / total;
+  const vCom = (m1 * U1 + m2 * U2) / total;
+  const kBefore = 0.5 * m1 * U1 ** 2 + 0.5 * m2 * U2 ** 2;
+  const kAfter = 0.5 * m1 * v1 ** 2 + 0.5 * m2 * v2 ** 2;
+  return { v1, v2, vCom, kBefore, kAfter };
+}
+
+function velocityAt(
+  frame: Frame,
+  object: 1 | 2,
+  after: boolean,
+  values: ReturnType<typeof collision>,
+) {
+  const base = after ? (object === 1 ? values.v1 : values.v2) : object === 1 ? U1 : U2;
+  return frame === "com" ? base - values.vCom : base;
+}
+
+function Ball({
+  object,
+  mass,
+  position,
+  velocity,
+}: {
+  object: 1 | 2;
+  mass: number;
+  position: number;
+  velocity: number;
+}) {
+  const direction = velocity >= 0 ? "right" : "left";
+  const arrowWidth = Math.min(112, Math.max(0, Math.abs(velocity) * 38));
+  return (
+    <div
+      className={`ball-wrap ball-${object}`}
+      style={{ left: `${position}%` }}
+      aria-label={`球${object}、質量${mass}m、速度${signed(velocity)}メートル毎秒`}
+    >
+      <div className={`velocity-arrow ${direction}`} style={{ width: arrowWidth }}>
+        {Math.abs(velocity) >= 0.01 && <span>{signed(velocity)} m/s</span>}
+      </div>
+      <div className={`ball mass-${mass}`}>
+        <b>{object}</b>
+        <small>{mass}m</small>
+      </div>
+    </div>
+  );
+}
+
+function SimulationPanel({
+  frame,
+  time,
+  m1,
+  m2,
+  values,
+}: {
+  frame: Frame;
+  time: number;
+  m1: number;
+  m2: number;
+  values: ReturnType<typeof collision>;
+}) {
+  const after = time >= 0;
+  const scale = 6.5;
+  const collisionPoint = frame === "lab" ? 46 : 50;
+  const before1 = velocityAt(frame, 1, false, values);
+  const before2 = velocityAt(frame, 2, false, values);
+  const after1 = velocityAt(frame, 1, true, values);
+  const after2 = velocityAt(frame, 2, true, values);
+  const p1 = collisionPoint + (after ? after1 : before1) * time * scale;
+  const p2 = collisionPoint + (after ? after2 : before2) * time * scale;
+  const centerPosition = frame === "lab" ? collisionPoint + values.vCom * time * scale : 50;
+  const current1 = after ? after1 : before1;
+  const current2 = after ? after2 : before2;
+
+  return (
+    <section className="simulation-card" aria-labelledby={`${frame}-heading`}>
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow">{frame === "lab" ? "LAB FRAME" : "CENTER-OF-MASS FRAME"}</span>
+          <h2 id={`${frame}-heading`}>{frame === "lab" ? "静止系から見る" : "重心系から見る"}</h2>
+        </div>
+        <div className="frame-note">
+          {frame === "lab" ? (
+            <>床に固定した観測者</>
+          ) : (
+            <>
+              座標系の速さ <strong>{values.vCom.toFixed(2)} m/s →</strong>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="track">
+        <div className="tick tick-a" />
+        <div className="tick tick-b" />
+        <div className="tick tick-c" />
+        <div className="collision-mark" style={{ left: `${collisionPoint}%` }}>
+          <span>衝突位置</span>
+        </div>
+        <div className={`center-mark ${frame === "lab" ? "moving-center" : ""}`} style={{ left: `${centerPosition}%` }}>
+          <i />
+          <span>{frame === "lab" ? `重心  ${values.vCom.toFixed(2)} m/s →` : "重心は静止"}</span>
+        </div>
+        <Ball object={1} mass={m1} position={p1} velocity={current1} />
+        <Ball object={2} mass={m2} position={p2} velocity={current2} />
+      </div>
+      <div className="panel-values">
+        <span><i className="dot dot-red" />球1: {signed(current1)} m/s</span>
+        <span><i className="dot dot-blue" />球2: {signed(current2)} m/s</span>
+        <span className={after ? "phase after" : "phase"}>{after ? "衝突後" : "衝突前"}</span>
+      </div>
+    </section>
+  );
+}
+
+export default function Home() {
+  const [ratio, setRatio] = useState<RatioKey>("1:1");
+  const [restitution, setRestitution] = useState<number>(1);
+  const [running, setRunning] = useState(true);
+  const [time, setTime] = useState(-HALF_CYCLE);
+  const previous = useRef<number | null>(null);
+  const [m1, m2] = RATIOS[ratio];
+  const values = useMemo(() => collision(m1, m2, restitution), [m1, m2, restitution]);
+
+  useEffect(() => {
+    if (!running) {
+      previous.current = null;
+      return;
+    }
+    let request = 0;
+    const step = (stamp: number) => {
+      if (previous.current === null) previous.current = stamp;
+      const delta = Math.min(40, stamp - previous.current) / 1000;
+      previous.current = stamp;
+      setTime((current) => (current + delta > HALF_CYCLE ? -HALF_CYCLE : current + delta));
+      request = requestAnimationFrame(step);
+    };
+    request = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(request);
+  }, [running]);
+
+  const reset = () => {
+    setTime(-HALF_CYCLE);
+    previous.current = null;
+    setRunning(true);
+  };
+
+  return (
+    <main>
+      <header className="hero">
+        <div>
+          <p className="kicker">MECHANICS LAB · ONE-DIMENSIONAL COLLISION</p>
+          <h1>2球の衝突</h1>
+          <p className="lead">同じ衝突を、静止系と重心系で見比べよう。</p>
+        </div>
+        <div className="legend" aria-label="球の色分け">
+          <span><i className="dot dot-red" />球1（左から）</span>
+          <span><i className="dot dot-blue" />球2（静止）</span>
+        </div>
+      </header>
+
+      <section className="control-deck" aria-label="実験条件">
+        <fieldset>
+          <legend>質量比 <span>m₁ : m₂</span></legend>
+          <div className="segmented">
+            {(Object.keys(RATIOS) as RatioKey[]).map((item) => (
+              <button key={item} className={ratio === item ? "selected" : ""} onClick={() => { setRatio(item); reset(); }} aria-pressed={ratio === item}>
+                {item.replace(":", " : ")}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>反発係数 <span>e</span></legend>
+          <div className="segmented restitution">
+            {RESTITUTIONS.map((item) => (
+              <button key={item} className={restitution === item ? "selected" : ""} onClick={() => { setRestitution(item); reset(); }} aria-pressed={restitution === item}>
+                {item}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="playback">
+          <button className="play" onClick={() => setRunning((value) => !value)}>
+            <span>{running ? "Ⅱ" : "▶"}</span>{running ? "一時停止" : "再生"}
+          </button>
+          <button className="restart" onClick={reset}>↺ はじめから</button>
+        </div>
+      </section>
+
+      <div className="timeline-wrap">
+        <span>衝突前</span>
+        <input
+          aria-label="時刻"
+          type="range"
+          min={-HALF_CYCLE}
+          max={HALF_CYCLE}
+          step="0.01"
+          value={time}
+          onChange={(event) => { setTime(Number(event.target.value)); setRunning(false); }}
+        />
+        <span>衝突後</span>
+      </div>
+
+      <div className="simulations">
+        <SimulationPanel frame="lab" time={time} m1={m1} m2={m2} values={values} />
+        <SimulationPanel frame="com" time={time} m1={m1} m2={m2} values={values} />
+      </div>
+
+      <section className="data-strip" aria-label="衝突の数値">
+        <div className="data-title">
+          <span>COLLISION DATA</span>
+          <h2>衝突前後の速度</h2>
+        </div>
+        <div className="velocity-table">
+          <div className="table-head"><span>静止系</span><span>衝突前</span><span>衝突後</span></div>
+          <div><span><i className="dot dot-red" />球1</span><b>{signed(U1)}</b><b>{signed(values.v1)}</b></div>
+          <div><span><i className="dot dot-blue" />球2</span><b>{signed(U2)}</b><b>{signed(values.v2)}</b></div>
+        </div>
+        <div className="energy">
+          <span>運動量</span>
+          <strong>{(m1 * U1).toFixed(2)} kg·m/s</strong>
+          <small>衝突前後で保存</small>
+        </div>
+        <div className="energy">
+          <span>運動エネルギー</span>
+          <strong>{(100 * values.kAfter / values.kBefore).toFixed(0)}%</strong>
+          <small>{values.kBefore.toFixed(2)} J → {values.kAfter.toFixed(2)} J</small>
+        </div>
+      </section>
+
+      <footer>
+        <p>初速度は球1が +2.00 m/s、球2が 0.00 m/s。右向きを正としています。</p>
+        <p className="formula">m₁u₁ + m₂u₂ = m₁v₁ + m₂v₂　　v₂ − v₁ = e(u₁ − u₂)</p>
+      </footer>
+    </main>
+  );
+}
